@@ -1,0 +1,40 @@
+# Prices are USD per 1M tokens. Local models cost nothing per token.
+# Check your provider's current pricing before relying on the hosted numbers.
+models:
+  local-small:
+    provider: ollama
+    model: llama3.2:3b
+    base_url: http://localhost:11434/v1
+    input_price: 0.0
+    output_price: 0.0
+  hosted-medium:
+    provider: fireworks
+    model: accounts/fireworks/models/llama-v3p1-8b-instruct
+    base_url: https://api.fireworks.ai/inference/v1
+    api_key_env: FIREWORKS_API_KEY
+    input_price: 0.20
+    output_price: 0.20
+  hosted-large:
+    provider: fireworks
+    model: accounts/fireworks/models/llama-v3p1-70b-instruct
+    base_url: https://api.fireworks.ai/inference/v1
+    api_key_env: FIREWORKS_API_KEY
+    input_price: 0.90
+    output_price: 0.90
+
+# For each task type: the models to try, cheapest first.
+# A request moves to the next model when the answer's confidence is below
+# `min_confidence`, the verifier rejects it, or the provider fails.
+routes:
+  chat:          {chain: [local-small, hosted-medium], min_confidence: 0.5}
+  summarization: {chain: [local-small, hosted-medium], min_confidence: 0.6}
+  extraction:    {chain: [hosted-medium, hosted-large], min_confidence: 0.7, verify: json}
+  code:          {chain: [hosted-medium, hosted-large], min_confidence: 0.7}
+  reasoning:     {chain: [hosted-large], min_confidence: 0.0}
+
+fallback:
+  max_retries: 1            # retries on the same model for transient errors
+  breaker_threshold: 3      # consecutive failures before a model is skipped
+  breaker_cooldown_s: 30
+
+ledger: router-ledger.db
